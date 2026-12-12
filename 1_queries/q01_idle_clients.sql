@@ -14,4 +14,22 @@
 -- «Сегодня» — 2026-12-01. CURRENT_DATE, NOW() и CURRENT_TIMESTAMP запрещены:
 -- даты пишите явно.
 --
--- Ваш SQL код здесь
+
+SELECT
+    c.id AS client_id,
+    c.full_name,
+    COUNT(a.id) AS accounts_count
+FROM public.client AS c
+JOIN public.branch AS b ON b.id = c.branch_id
+LEFT JOIN public.account AS a ON a.client_id = c.id
+WHERE b.code = 'MSK-01'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM public.account AS sender
+      JOIN public.operation AS o ON o.from_account_id = sender.id
+      WHERE sender.client_id = c.id
+        AND o.created_at >= TIMESTAMP '2026-11-01 00:00:00'
+        AND o.created_at <  TIMESTAMP '2026-12-01 00:00:00'
+  )
+GROUP BY c.id, c.full_name
+ORDER BY client_id;
