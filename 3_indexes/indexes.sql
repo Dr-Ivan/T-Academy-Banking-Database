@@ -11,4 +11,16 @@
 --
 -- Планы до и после и объяснение — в 3_indexes/explain.md.
 --
--- Ваш SQL код здесь
+
+CREATE INDEX operation_sender_created_at_idx
+    ON public.operation (from_account_id, created_at)
+    INCLUDE (amount);
+
+CREATE INDEX operation_pending_created_at_idx
+    ON public.operation (created_at)
+    INCLUDE (id, kind, from_account_id, to_account_id, amount)
+    WHERE status = 'pending';
+
+CREATE INDEX operation_transfer_created_at_brin_idx
+    ON public.operation USING BRIN (created_at)
+    WHERE kind = 'transfer';
