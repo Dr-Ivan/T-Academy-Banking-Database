@@ -17,14 +17,42 @@
 --
 -- Пример вызова: CALL accrue_interest(DATE '2026-11-30')
 --
--- Каркас (раскомментируйте и допишите):
---
---   CREATE PROCEDURE accrue_interest(p_date DATE)
---   LANGUAGE plpgsql
---   AS $$
---   BEGIN
---       ...
---   END;
---   $$;
---
--- Ваш SQL код здесь
+
+CREATE OR REPLACE PROCEDURE public.accrue_interest(p_date DATE)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_deposit_ids INT[];
+BEGIN
+    SELECT ARRAY(
+        SELECT a.id
+        FROM public.account AS a
+        WHERE a.kind = 'deposit'
+          AND a.status = 'active'
+        ORDER BY a.id
+        FOR UPDATE
+    )
+    INTO v_deposit_ids;
+
+    WITH interest_amounts AS (
+        SELECT
+            a.id AS account_id,
+            ROUND(a.balance * a.rate / 100 / 365, 2) AS amount
+        FROM public.account AS a
+        WHERE a.id = ANY(v_deposit_ids)
+    ),
+    posted_interest AS (
+        INSERT INTO public.operation (kind, to_account_id, amount, status, interest_date)
+        SELECT 'interest', account_id, amount, 'done', p_date
+        FROM interest_amounts
+        WHERE amount > 0
+        ON CONFLICT (to_account_id, interest_date) WHERE kind = 'interest'
+        DO NOTHING
+        RETURNING to_account_id, amount
+    )
+    UPDATE public.account AS a
+    SET balance = a.balance + p.amount
+    FROM posted_interest AS p
+    WHERE a.id = p.to_account_id;
+END;
+$$;
